@@ -175,6 +175,10 @@ jobs:
           import plistlib, sys
           p = sys.argv[1]
           d = plistlib.load(open(p, 'rb'))
+          d['CFBundleDisplayName'] = 'FFKRW'
+          d['CFBundleName'] = 'FFKRW'
+          d['CFBundleIdentifier'] = 'dev.ffkrw.il2cpp'
+          d['CFBundleURLTypes'] = [{'CFBundleURLName': 'dev.ffkrw.il2cpp', 'CFBundleURLSchemes': ['dev.ffkrw.il2cpp']}]
           d['CFBundleShortVersionString'] = '3.0.13-%s' % __import__('os').environ.get('GITHUB_RUN_NUMBER', '0')
           d['CFBundleVersion'] = __import__('os').environ.get('GITHUB_RUN_NUMBER', '0')
           plistlib.dump(d, open(p, 'wb'))
