@@ -884,13 +884,21 @@ int DOKRWHelperMain(const char *socketPath)
         }
         DOKRWLog(@"obtainKernelRW: exploitation done (kcall=%@)", [self isKcallAvailable] ? @"yes" : @"no");
 
-        error = [self buildPhysRWPrimitive];
-        if (error) {
-            DOKRWLog(@"obtainKernelRW: physrw failed: %@", error.localizedDescription);
-            [self cleanUpExploits];
-            return error;
+        if (_krwOnlyMode) {
+            // physrw is only needed for the jailbreak's kcall/PTE stack. In
+            // external KRW mode physreadbuf falls back to phystokv + kreadbuf,
+            // which avoids the fragile page-table handoff entirely.
+            DOKRWLog(@"obtainKernelRW: physrw skipped (direct-map phystokv fallback)");
         }
-        DOKRWLog(@"obtainKernelRW: physrw done");
+        else {
+            error = [self buildPhysRWPrimitive];
+            if (error) {
+                DOKRWLog(@"obtainKernelRW: physrw failed: %@", error.localizedDescription);
+                [self cleanUpExploits];
+                return error;
+            }
+            DOKRWLog(@"obtainKernelRW: physrw done");
+        }
 
         NSError *cleanupError = [self cleanUpExploits];
         if (cleanupError) {

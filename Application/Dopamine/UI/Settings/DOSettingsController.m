@@ -173,7 +173,7 @@
         [headerSpecifier setProperty:[NSString stringWithFormat:@"Settings"] forKey:@"title"];
         [specifiers addObject:headerSpecifier];
         
-        if (envManager.isSupported) {
+        if (envManager.isSupported && NO) {
             if (!envManager.isJailbroken) {
                 PSSpecifier *exploitGroupSpecifier = [PSSpecifier emptyGroupSpecifier];
                 exploitGroupSpecifier.name = DOLocalizedString(@"Section_Exploits");
