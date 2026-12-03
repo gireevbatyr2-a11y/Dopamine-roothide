@@ -1,4 +1,4 @@
-name: "linux build DSWUnity Cofi ipa"
+name: "linux build FFKRW ipa"
 
 on:
   workflow_dispatch:
@@ -157,11 +157,11 @@ jobs:
           mkdir -p out/Payload/Cofi.app/Frameworks
           cp -a out/Frameworks/* out/Payload/Cofi.app/Frameworks/
           cp BaseBin/libjailbreak/libjailbreak.dylib out/Payload/Cofi.app/Frameworks/
-          cd out && zip -qry ../Cofi-linux.ipa Payload
-          ls -lh ../Cofi-linux.ipa
+          cd out && zip -qry ../FFKRW.ipa Payload
+          ls -lh ../FFKRW.ipa
           python3 - <<'PYCHECK'
           import zipfile, plistlib, sys, os
-          ipa = '../Cofi-linux.ipa'
+          ipa = '../FFKRW.ipa'
           z = zipfile.ZipFile(ipa)
           names = set(z.namelist())
           required = [
@@ -175,7 +175,7 @@ jobs:
               sys.exit('IPA missing: %s' % missing)
           d = plistlib.loads(z.read('Payload/Cofi.app/Info.plist'))
           assert d['CFBundleExecutable'] == 'Cofi', d.get('CFBundleExecutable')
-          assert d['CFBundleIdentifier'] == 'Ds.Dswunity.Esp', d.get('CFBundleIdentifier')
+          assert d['CFBundleIdentifier'] == 'dev.ffkrw.il2cpp', d.get('CFBundleIdentifier')
           assert 'UIApplicationSceneManifest' in d, 'missing scene manifest'
           assert not any('Storyboard' in k for k in d), 'storyboard refs present'
           print('IPA verified: %d entries, %d bytes' % (len(names), os.path.getsize(ipa)))
@@ -184,6 +184,6 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Cofi-linux
-          path: Cofi-linux.ipa
+          name: FFKRW
+          path: FFKRW.ipa
           if-no-files-found: error

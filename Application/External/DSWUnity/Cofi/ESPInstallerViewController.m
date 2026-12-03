@@ -170,7 +170,7 @@ static void DSAttachPulse(UIView *view) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"DSWUnity";
+    self.title = @"FFKRW";
     UIConfigureTable(self);
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.estimatedRowHeight = 108.0;
@@ -1127,7 +1127,7 @@ static void DSAttachPulse(UIView *view) {
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
-    return section == ESPSectionSupport ? @"DSWUnity · Native External Engine · t.me/duydzne" : nil;
+    return section == ESPSectionSupport ? @"FFKRW · Native External Engine" : nil;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {

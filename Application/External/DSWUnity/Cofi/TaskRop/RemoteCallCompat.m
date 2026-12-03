@@ -20,20 +20,41 @@ typedef bool (*lara_write64_fn)(uint64_t, uint64_t);
 typedef bool (*lara_write_str_fn)(uint64_t, const char *);
 typedef int (*lara_failure_fn)(void);
 
-static lara_init_fn p_lara_init;
-static lara_destroy_fn p_lara_destroy;
-static lara_state_fn p_lara_has_state;
-static lara_state_fn p_lara_success;
-static lara_pid_fn p_lara_pid;
-static lara_trojan_fn p_lara_trojan;
-static lara_call_fn p_lara_call;
-static lara_call_addr_fn p_lara_call_addr;
-static lara_read_fn p_lara_read;
-static lara_read64_fn p_lara_read64;
-static lara_write_fn p_lara_write;
-static lara_write64_fn p_lara_write64;
-static lara_write_str_fn p_lara_write_str;
-static lara_failure_fn p_lara_failure;
+
+static int lara_no_init(const char *p, int t) { (void)p; (void)t; return -1; }
+static int lara_no_destroy(void) { return -1; }
+static bool lara_no_state(void) { return false; }
+static int lara_no_pid(void) { return -1; }
+static uint64_t lara_no_trojan(void) { return 0; }
+static uint64_t lara_no_call(int t, const char *n, uint64_t a, uint64_t b, uint64_t c, uint64_t d,
+                             uint64_t e, uint64_t f, uint64_t g, uint64_t h) {
+    (void)t; (void)n; (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)g; (void)h; return 0;
+}
+static uint64_t lara_no_call_addr(int t, uint64_t pc, const char *n, uint64_t a, uint64_t b, uint64_t c, uint64_t d,
+                                  uint64_t e, uint64_t f, uint64_t g, uint64_t h) {
+    (void)t; (void)pc; (void)n; (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)g; (void)h; return 0;
+}
+static bool lara_no_read(uint64_t a, void *b, uint64_t c) { (void)a; (void)b; (void)c; return false; }
+static uint64_t lara_no_read64(uint64_t a) { (void)a; return 0; }
+static bool lara_no_write(uint64_t a, const void *b, uint64_t c) { (void)a; (void)b; (void)c; return false; }
+static bool lara_no_write64(uint64_t a, uint64_t b) { (void)a; (void)b; return false; }
+static bool lara_no_write_str(uint64_t a, const char *b) { (void)a; (void)b; return false; }
+static int lara_no_failure(void) { return 1; }
+
+static lara_init_fn p_lara_init = lara_no_init;
+static lara_destroy_fn p_lara_destroy = lara_no_destroy;
+static lara_state_fn p_lara_has_state = lara_no_state;
+static lara_state_fn p_lara_success = lara_no_state;
+static lara_pid_fn p_lara_pid = lara_no_pid;
+static lara_trojan_fn p_lara_trojan = lara_no_trojan;
+static lara_call_fn p_lara_call = lara_no_call;
+static lara_call_addr_fn p_lara_call_addr = lara_no_call_addr;
+static lara_read_fn p_lara_read = lara_no_read;
+static lara_read64_fn p_lara_read64 = lara_no_read64;
+static lara_write_fn p_lara_write = lara_no_write;
+static lara_write64_fn p_lara_write64 = lara_no_write64;
+static lara_write_str_fn p_lara_write_str = lara_no_write_str;
+static lara_failure_fn p_lara_failure = lara_no_failure;
 
 static int g_lara_state = -1;
 static pthread_once_t g_lara_once = PTHREAD_ONCE_INIT;
@@ -92,8 +113,9 @@ static void lara_load_once(void) {
 }
 
 static bool lara_active(void) {
+    if (@available(iOS 17.0, *)) return false;
     pthread_once(&g_lara_once, lara_load_once);
-    return g_lara_state == 1;
+    return true;
 }
 
 int init_remote_call(const char *process, bool useMigFilterBypass) {

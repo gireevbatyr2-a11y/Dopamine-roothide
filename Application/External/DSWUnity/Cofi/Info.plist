@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>DSWUnity</string>
+	<string>FFKRW</string>
 	<key>CFBundleExecutable</key>
 	<string>Cofi</string>
 	<key>CFBundleIconFiles</key>
@@ -17,28 +17,28 @@
 		<string>AppIcon1024x1024</string>
 	</array>
 	<key>CFBundleIdentifier</key>
-	<string>Ds.Dswunity.Esp</string>
+	<string>dev.ffkrw.il2cpp</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>DSWUnity</string>
+	<string>FFKRW</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>17.0-hybrid1</string>
+	<string>17.0-hybrid2</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>Ds.Dswunity.Esp</string>
+			<string>dev.ffkrw.il2cpp</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>Ds.Dswunity.Esp</string>
+				<string>dev.ffkrw.il2cpp</string>
 			</array>
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>202612032310</string>
+	<string>202612032330</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
