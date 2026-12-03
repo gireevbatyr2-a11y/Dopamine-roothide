@@ -17,6 +17,7 @@
 #import "DOFreeFireViewController.h"
 #import "DOFFGameEngine.h"
 #import "DOESPOverlayView.h"
+#import "../HUD/HUDHelper.h"
 #import <pthread.h>
 #import <sys/sysctl.h>
 #import <stdio.h>
@@ -118,6 +119,7 @@ extern int proc_name(int pid, void *buffer, uint32_t buffersize);
             if ([bridge isAttached]) {
                 [[DOFFGameEngine sharedInstance] stop];
                 [[DOESPOverlayView sharedOverlay] hide];
+                SetHUDEnabled(NO);
                 [bridge detach];
                 DOKRWLog(@"ff: detached via menu, functions off");
                 return;
@@ -140,6 +142,7 @@ extern int proc_name(int pid, void *buffer, uint32_t buffersize);
                     }
                     [[DOFFGameEngine sharedInstance] start];
                     [[DOESPOverlayView sharedOverlay] show];
+                    SetHUDEnabled(YES);
                     [self.navigationController pushViewController:[[DOFreeFireViewController alloc] init] animated:YES];
                 });
             });

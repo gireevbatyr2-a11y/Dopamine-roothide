@@ -42,10 +42,11 @@
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         DOJailbreaker *krw = [DOJailbreaker sharedInstance];
         if (!krw.kernelRWReady) {
-            NSError *err = nil;
-            BOOL didRemove = NO, showLogs = NO;
-            [krw runWithError:&err didRemoveJailbreak:&didRemove showLogs:&showLogs];
-            log_debug(OS_LOG_DEFAULT, "HUD krw run err=%@", err);
+            // This process is a second instance of the app. It must recover the
+            // primitives stashed by the main process; running the kernel/PPL
+            // exploit again in the same boot panics with GFX NMI.
+            NSError *err = [krw obtainKernelRW];
+            log_debug(OS_LOG_DEFAULT, "HUD krw recover err=%@", err);
         }
         [[DOFreeFireBridge sharedInstance] attachWithError:nil];
         dispatch_async(dispatch_get_main_queue(), ^{
