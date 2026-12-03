@@ -51,16 +51,12 @@ static void lara_offsets_init_ios16(void) {
                       family == CPUFAMILY_ARM_EVEREST_SAWTOOTH ||
                       family == CPUFAMILY_ARM_COLL ||
                       family == CPUFAMILY_ARM_IBIZA ||
-                      family == CPUFAMILY_ARM_TUPAI ||
-                      family == CPUFAMILY_ARM_TAHITI ||
-                      family == CPUFAMILY_ARM_DONAN;
+                      family == CPUFAMILY_ARM_TUPAI;
     bool isA15Above = family == CPUFAMILY_ARM_BLIZZARD_AVALANCHE ||
                       family == CPUFAMILY_ARM_EVEREST_SAWTOOTH ||
                       family == CPUFAMILY_ARM_COLL ||
                       family == CPUFAMILY_ARM_IBIZA ||
-                      family == CPUFAMILY_ARM_TUPAI ||
-                      family == CPUFAMILY_ARM_TAHITI ||
-                      family == CPUFAMILY_ARM_DONAN;
+                      family == CPUFAMILY_ARM_TUPAI;
 
     if (isA13Above) {
         off_thread_t_tro = 0x368;
