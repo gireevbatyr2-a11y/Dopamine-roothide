@@ -165,7 +165,9 @@ jobs:
           ldid -S"$GITHUB_WORKSPACE/Application/Dopamine/Dopamine.entitlements" "$BIN"
           cp "$BIN" "$APP/FFKRW"
           chmod 755 "$APP/FFKRW"
-          rm -rf "$APP/Frameworks/Titan.framework"
+          for fw in Titan badRecovery dmaFail kfd momentarius multicast_bytecopy palera1n weightBufs; do
+            rm -rf "$APP/Frameworks/$fw.framework"
+          done
           PAYLOAD="$GITHUB_WORKSPACE/Application/.theos/obj/debug/arm64/FFESPPayload.dylib"
           test -f "$PAYLOAD"
           cp "$PAYLOAD" "$APP/FFESPPayload.dylib"
