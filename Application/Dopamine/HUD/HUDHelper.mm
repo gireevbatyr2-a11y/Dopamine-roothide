@@ -11,6 +11,7 @@
 
 #import "HUDHelper.h"
 #import "HUDLog.h"
+#import "../Jailbreak/DOJailbreaker.h"
 
 extern "C" char **environ;
 
@@ -92,7 +93,15 @@ void SetHUDEnabled(BOOL isEnabled)
         const char *args[] = { executablePath, "-hud", NULL };
         rc = posix_spawn(&task_pid, executablePath, NULL, &attr, (char **)args, environ);
         if (rc != 0) {
-            log_debug(OS_LOG_DEFAULT, "posix_spawn error %s", strerror(rc));
+            DOKRWLog(@"hud: root persona spawn failed (%s), retrying as mobile", strerror(rc));
+            posix_spawnattr_destroy(&attr);
+            posix_spawnattr_init(&attr);
+            rc = posix_spawn(&task_pid, executablePath, NULL, &attr, (char **)args, environ);
+        }
+        if (rc != 0) {
+            DOKRWLog(@"hud: spawn failed (%s)", strerror(rc));
+        } else {
+            DOKRWLog(@"hud: spawned pid=%d", task_pid);
         }
 
         posix_spawnattr_destroy(&attr);
