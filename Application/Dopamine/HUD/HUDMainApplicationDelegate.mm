@@ -48,6 +48,10 @@
             NSError *err = [krw obtainKernelRW];
             log_debug(OS_LOG_DEFAULT, "HUD krw recover err=%@", err);
         }
+        if (!krw.kernelRWReady) {
+            log_debug(OS_LOG_DEFAULT, "HUD overlay idle: no kernel R/W in this process");
+            return;
+        }
         [[DOFreeFireBridge sharedInstance] attachWithError:nil];
         dispatch_async(dispatch_get_main_queue(), ^{
             [[DOFFGameEngine sharedInstance] start];
