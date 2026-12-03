@@ -35,6 +35,20 @@ static bool transfer_krw_to_launchd_ios16(void);
 #define PERSIST_SIMPLE_CONTROL_NAME "com.ffkrw.krw.control"
 #define PERSIST_SIMPLE_RW_NAME "com.ffkrw.krw.rw"
 #define PERSIST_SIMPLE_KEY @"KRWPrimitiveSimple"
+#define PERSIST_SIMPLE_FILE @"/var/mobile/Documents/ffkrw_krw_stash.plist"
+
+static NSDictionary *persist_simple_read_file(void)
+{
+    NSDictionary *dict = [NSDictionary dictionaryWithContentsOfFile:PERSIST_SIMPLE_FILE];
+    return [dict isKindOfClass:[NSDictionary class]] ? dict : nil;
+}
+
+static void persist_simple_write_file(NSDictionary *dict)
+{
+    if (!dict) return;
+    [dict writeToFile:PERSIST_SIMPLE_FILE atomically:YES];
+}
+
 
 // The app runs with com.apple.private.security.no-sandbox, so it can register a
 // service in its own bootstrap namespace and look it up from the next launch
@@ -81,6 +95,7 @@ static void persist_simple_forget(const char *reason)
     PERSIST_LOG("simple: forgetting stash (%s)\n", reason);
     [[NSUserDefaults standardUserDefaults] removeObjectForKey:PERSIST_SIMPLE_KEY];
     [[NSUserDefaults standardUserDefaults] synchronize];
+    [[NSFileManager defaultManager] removeItemAtPath:PERSIST_SIMPLE_FILE error:nil];
     persist_simple_unregister(bootstrap_port, PERSIST_SIMPLE_CONTROL_NAME);
     persist_simple_unregister(bootstrap_port, PERSIST_SIMPLE_RW_NAME);
 }
@@ -137,6 +152,7 @@ static bool persist_simple_stash(void)
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     [defaults setObject:primitive forKey:PERSIST_SIMPLE_KEY];
     [defaults synchronize];
+    persist_simple_write_file(primitive);
     PERSIST_LOG("simple: stashed base=0x%llx slide=0x%llx\n",
                 (unsigned long long)kernel_base, (unsigned long long)kernel_slide);
     return true;
@@ -145,6 +161,9 @@ static bool persist_simple_stash(void)
 static bool persist_simple_recover(void)
 {
     NSDictionary *primitive = [[NSUserDefaults standardUserDefaults] dictionaryForKey:PERSIST_SIMPLE_KEY];
+    if (!primitive) {
+        primitive = persist_simple_read_file();
+    }
     if (!primitive) {
         PERSIST_LOG("simple: nothing stashed\n");
         return false;

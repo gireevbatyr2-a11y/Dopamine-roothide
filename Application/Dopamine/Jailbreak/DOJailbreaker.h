@@ -60,6 +60,11 @@ int DOKRWHelperMain(const char *socketPath);
 // holds kernel R/W for the remainder of the current boot.
 - (nullable NSError *)obtainKernelRW;
 
+// Recovery only: reconnect to the launchd-stashed sockets and rebuild the
+// translation primitives. Never runs the kernel/PPL exploit. This is the only
+// safe path for a second process in the same boot (the HUD overlay).
+- (nullable NSError *)recoverKernelRW;
+
 #pragma mark - Kernel primitives
 
 - (uint64_t)kread64:(uint64_t)addr;

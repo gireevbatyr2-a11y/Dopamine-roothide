@@ -743,6 +743,48 @@ int DOKRWHelperMain(const char *socketPath)
     return _krwOnlyMode;
 }
 
+- (NSError *)recoverKernelRW
+{
+    if (_kernelRWReady) {
+        DOKRWLog(@"recoverKernelRW: already ready");
+        return nil;
+    }
+    // Recovery on a fresh launch needs gSystemInfo populated (koffsetof)
+    // before proc_self/RemoteCall can walk kernel structures.
+    NSError *gatherError = [self gatherSystemInformation];
+    if (gatherError) {
+        DOKRWLog(@"recoverKernelRW: patchfinding failed: %@", gatherError.localizedDescription);
+        return gatherError;
+    }
+    lara_offsets_init();
+    gPrimitives.kreadbuf = clearsword_kreadbuf;
+    gPrimitives.kwritebuf = clearsword_kwritebuf;
+    gPrimitives.krwMinSafeReadSize = 0x20;
+    if (!recover_krw_primitives()) {
+        DOKRWLog(@"recoverKernelRW: launchd stash not available");
+        return [NSError errorWithDomain:JBErrorDomain
+                                   code:JBErrorCodeFailedExploitation
+                               userInfo:@{NSLocalizedDescriptionKey : @"Kernel R/W stash is not available in this process."}];
+    }
+    g_ctx.control_socket = control_socket;
+    g_ctx.rw_socket = rw_socket;
+    g_ctx.kernel_base = kernel_base;
+    g_ctx.kernel_slide = kernel_slide;
+    gSystemInfo.kernelConstant.base = kernel_base;
+    gSystemInfo.kernelConstant.slide = kernel_slide;
+    // Translation only. physrw must NOT be rebuilt here: its PTE handoff sets
+    // up an ASID mapping for the old process, and a rebuilt one faulted in the
+    // kernel static region on the next launch. Without physrw the primitives
+    // fall back to phystokv + the socket kread/kwrite, which is the kernel
+    // direct map and needs nothing from the dead process.
+    jbinfo_initialize_boot_constants();
+    libjailbreak_translation_init();
+    libjailbreak_IOSurface_primitives_init();
+    _kernelRWReady = YES;
+    DOKRWLog(@"recoverKernelRW: recovered from launchd (translation only, direct-map physrw)");
+    return nil;
+}
+
 - (NSError *)obtainKernelRW
 {
     if ([self isJailbroken]) {
@@ -750,42 +792,9 @@ int DOKRWHelperMain(const char *socketPath)
         DOKRWLog(@"obtainKernelRW: roothide jailbreak present");
         return nil;
     }
-    if (!_kernelRWReady) {
-        // Recovery on a fresh launch needs gSystemInfo populated (koffsetof)
-        // before proc_self/RemoteCall can walk kernel structures.
-        NSError *gatherError = [self gatherSystemInformation];
-        if (gatherError) {
-            DOKRWLog(@"obtainKernelRW: recovery patchfinding failed: %@", gatherError.localizedDescription);
-            return gatherError;
-        }
-        lara_offsets_init();
-        gPrimitives.kreadbuf = clearsword_kreadbuf;
-        gPrimitives.kwritebuf = clearsword_kwritebuf;
-        gPrimitives.krwMinSafeReadSize = 0x20;
-        if (recover_krw_primitives()) {
-            g_ctx.control_socket = control_socket;
-            g_ctx.rw_socket = rw_socket;
-            g_ctx.kernel_base = kernel_base;
-            g_ctx.kernel_slide = kernel_slide;
-            gSystemInfo.kernelConstant.base = kernel_base;
-            gSystemInfo.kernelConstant.slide = kernel_slide;
-            // The exploit path runs this trio and then builds physrw. Recovery used
-            // to stop at kread/kwrite, which left arm_tt_level zeroed, vtophys and
-            // phystokv NULL and physrw unbuilt, so every ffRead/ffWrite walked page
-            // tables with zeroed descriptors and wrote through a garbage address.
-            // Translation only. physrw must NOT be rebuilt here: its PTE handoff
-            // sets up an ASID mapping for the old process, and a rebuilt one faulted
-            // in the kernel static region on the next launch. Without physrw the
-            // primitives fall back to phystokv + the socket kread/kwrite, which is
-            // the kernel direct map and needs nothing from the dead process.
-            jbinfo_initialize_boot_constants();
-            libjailbreak_translation_init();
-            libjailbreak_IOSurface_primitives_init();
-            _kernelRWReady = YES;
-            DOKRWLog(@"obtainKernelRW: recovered from launchd (translation only, direct-map physrw)");
-            return nil;
-        }
-    }
+    NSError *recoverError = [self recoverKernelRW];
+    if (!recoverError) return nil;
+    DOKRWLog(@"obtainKernelRW: recovery unavailable (%@), continuing to exploit", recoverError.localizedDescription);
     if (_kernelRWReady) {
         DOKRWLog(@"obtainKernelRW: already ready");
         return nil;
@@ -1021,16 +1030,12 @@ int DOKRWHelperMain(const char *socketPath)
     // KRW/attach stack never does. When no bypass is available for this OS we
     // degrade to KRW-only instead of failing: this is what lifts the A14+ cap
     // from 17.3.1 to 26.0.1 (lara/darksword-kexploit-fun work the same way).
-    _krwOnlyMode = [[DOPreferenceManager sharedManager] boolPreferenceValueForKey:@"FFKRWKRWOnlyMode" fallback:NO];
-    if (!pacBypass && [DOEnvironmentManager sharedManager].isPACBypassRequired) {
-        _krwOnlyMode = YES;
-        DOKRWLog(@"exploit: no PAC bypass for this OS, continuing KRW-only (kcall unavailable)");
-    }
-    if (!pplBypass && [DOEnvironmentManager sharedManager].isPPLBypassRequired) {
-        _krwOnlyMode = YES;
-        DOKRWLog(@"exploit: no %@ bypass for this OS, continuing KRW-only (data r/w only)",
-                 [DOEnvironmentManager sharedManager].isSPTM ? @"SPTM" : @"PPL");
-    }
+    // FFKRW is an external kernel R/W provider: it only reads/writes kernel
+    // data and never patches kernel code. PAC/PPL bypasses exist for jailbreak
+    // code patches and are not required here; running them adds a second
+    // fragile stage (and Titan re-entry panics with GFX NMI on 16.6).
+    _krwOnlyMode = YES;
+    DOKRWLog(@"exploit: external KRW mode, skipping PAC/PPL bypasses");
 
     DOKRWLog(@"exploit: kernel=%@ pac=%@ ppl=%@ krwOnly=%d", kernelExploit.name, pacBypass.name ?: @"none", pplBypass.name ?: @"none", _krwOnlyMode);
 
@@ -1042,7 +1047,7 @@ int DOKRWHelperMain(const char *socketPath)
     libjailbreak_translation_init();
     libjailbreak_IOSurface_primitives_init();
 
-    if (pacBypass) {
+    if (pacBypass && !_krwOnlyMode) {
         [[DOUIManager sharedInstance] sendLog:[NSString stringWithFormat:DOLocalizedString(@"Bypassing PAC (%@)"), pacBypass.name] debug:NO];
         if ([pacBypass load] != 0) {[kernelExploit cleanup]; return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedLoadingExploit userInfo:@{NSLocalizedDescriptionKey:[NSString stringWithFormat:@"Failed to load PAC bypass: %s", dlerror()]}];};
         if ([pacBypass run] != 0) {[kernelExploit cleanup]; return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedExploitation userInfo:@{NSLocalizedDescriptionKey:@"Failed to bypass PAC"}];}

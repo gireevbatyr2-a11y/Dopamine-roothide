@@ -45,8 +45,8 @@
             // This process is a second instance of the app. It must recover the
             // primitives stashed by the main process; running the kernel/PPL
             // exploit again in the same boot panics with GFX NMI.
-            NSError *err = [krw obtainKernelRW];
-            log_debug(OS_LOG_DEFAULT, "HUD krw recover err=%@", err);
+            NSError *err = [krw recoverKernelRW];
+            DOKRWLog(@"HUD krw recover err=%@", err);
         }
         if (!krw.kernelRWReady) {
             log_debug(OS_LOG_DEFAULT, "HUD overlay idle: no kernel R/W in this process");
