@@ -1041,11 +1041,17 @@ int DOKRWHelperMain(const char *socketPath)
 
     [[DOUIManager sharedInstance] sendLog:[NSString stringWithFormat:DOLocalizedString(@"Exploiting Kernel (%@)"), kernelExploit.name] debug:NO];
     if ([kernelExploit load] != 0) return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedLoadingExploit userInfo:@{NSLocalizedDescriptionKey:[NSString stringWithFormat:@"Failed to load kernel exploit: %s", dlerror()]}];
+    DOKRWLog(@"exploit: kernel run begin (%@)", kernelExploit.name);
     if ([kernelExploit run] != 0) return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedExploitation userInfo:@{NSLocalizedDescriptionKey:@"Failed to exploit kernel"}];
+    DOKRWLog(@"exploit: kernel run done base=0x%llx slide=0x%llx",
+             (unsigned long long)gSystemInfo.kernelConstant.base,
+             (unsigned long long)gSystemInfo.kernelConstant.slide);
 
+    DOKRWLog(@"exploit: translation init begin");
     jbinfo_initialize_boot_constants();
     libjailbreak_translation_init();
     libjailbreak_IOSurface_primitives_init();
+    DOKRWLog(@"exploit: translation init done");
 
     if (pacBypass && !_krwOnlyMode) {
         [[DOUIManager sharedInstance] sendLog:[NSString stringWithFormat:DOLocalizedString(@"Bypassing PAC (%@)"), pacBypass.name] debug:NO];
@@ -1077,13 +1083,14 @@ int DOKRWHelperMain(const char *socketPath)
 {
     int r = -1;
     BOOL usePTE = device_supports_physrw_pte();
-    DOKRWLog(@"physrw: using %@", usePTE ? @"pte" : @"physmap");
+    DOKRWLog(@"physrw: using %@ begin", usePTE ? @"pte" : @"physmap");
     if (usePTE) {
         r = libjailbreak_physrw_pte_init(false, 0);
     }
     else {
         r = libjailbreak_physrw_init(false);
     }
+    DOKRWLog(@"physrw: init returned %d", r);
     if (r != 0) {
         return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedBuildingPhysRW userInfo:@{NSLocalizedDescriptionKey:[NSString stringWithFormat:@"Failed to build phys r/w primitive: %d", r]}];
     }
