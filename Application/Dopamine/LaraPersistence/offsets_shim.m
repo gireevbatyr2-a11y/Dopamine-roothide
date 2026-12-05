@@ -4,6 +4,104 @@
 #include "offsets.h"
 #include <libjailbreak/info.h>
 
+static void lara_offsets_init_ios16(void) {
+    // XNU 8796 (iOS 16.x) task/thread/ipc layout. These are build constants,
+    // not per-device secrets; CPU-family deltas are applied below.
+    off_proc_p_name = 0x579;
+    off_task_task_exc_guard = 0x5bc;
+    off_task_map = 0x28;
+    off_arm_kernel_saved_state_sp = 0x60;
+    off_arm_saved_state64_lr = 0xf0;
+    off_arm_saved_state64_pc = 0x100;
+    off_label_l_perpolicy_amfi = 0x8;
+    off_label_l_perpolicy_sandbox = 0x10;
+
+    off_inpcb_inp_list_le_next = 0x20;
+    off_inpcb_inp_pcbinfo = 0x38;
+    off_inpcb_inp_socket = 0x40;
+    off_inpcb_inp_depend6_inp6_icmp6filt = 0x150;
+    off_inpcb_inp_depend6_inp6_chksum = 0x158;
+    off_inpcbinfo_ipi_zone = 0x68;
+    off_socket_so_usecount = 0x22c;
+    off_socket_so_proto = 0x18;
+    off_socket_so_background_thread = 0x288;
+    off_kalloc_type_view_kt_zv_zv_name = 0x10;
+
+    off_thread_ro_tro_proc = 0x10;
+    off_thread_ro_tro_task = 0x20;
+    off_thread_machine_upcb = 0xb0;
+    off_thread_machine_contextdata = 0xa8;
+    off_thread_t_tro = 0x358;
+    off_thread_ctid = 0x408;
+    off_thread_options = 0x70;
+    off_thread_mutex_lck_mtx_data = 0x388;
+    off_thread_machine_kstackptr = 0xe8;
+    off_thread_machine_jop_pid = 0x158;
+    off_thread_machine_rop_pid = 0x150;
+    off_thread_guard_exc_info_code = 0x308;
+    off_thread_ast = 0x37c;
+    off_thread_task_threads_next = 0x348;
+    sizeof_ipc_entry = 0x18;
+
+    cpu_subtype_t family = get_hw_cpufamily();
+    bool isA10 = family == CPUFAMILY_ARM_HURRICANE;
+    bool isA13Above = family == CPUFAMILY_ARM_LIGHTNING_THUNDER ||
+                      family == CPUFAMILY_ARM_FIRESTORM_ICESTORM ||
+                      family == CPUFAMILY_ARM_BLIZZARD_AVALANCHE ||
+                      family == CPUFAMILY_ARM_EVEREST_SAWTOOTH ||
+                      family == CPUFAMILY_ARM_COLL ||
+                      family == CPUFAMILY_ARM_IBIZA ||
+                      family == CPUFAMILY_ARM_TUPAI;
+    bool isA15Above = family == CPUFAMILY_ARM_BLIZZARD_AVALANCHE ||
+                      family == CPUFAMILY_ARM_EVEREST_SAWTOOTH ||
+                      family == CPUFAMILY_ARM_COLL ||
+                      family == CPUFAMILY_ARM_IBIZA ||
+                      family == CPUFAMILY_ARM_TUPAI;
+
+    if (isA13Above) {
+        off_thread_t_tro = 0x368;
+        off_thread_ctid = 0x418;
+        off_thread_mutex_lck_mtx_data = 0x398;
+        off_thread_machine_kstackptr = 0xf0;
+        off_thread_machine_jop_pid = 0x160;
+        off_thread_machine_rop_pid = 0x158;
+        off_thread_guard_exc_info_code = 0x318;
+        off_thread_ast = 0x38c;
+        off_thread_task_threads_next = 0x358;
+    }
+    if (isA15Above) {
+        off_thread_t_tro = 0x370;
+        off_thread_ctid = 0x420;
+        off_thread_mutex_lck_mtx_data = 0x3a0;
+        off_thread_machine_jop_pid = 0x168;
+        off_thread_machine_rop_pid = 0x160;
+        off_thread_guard_exc_info_code = 0x320;
+        off_thread_ast = 0x394;
+        off_thread_task_threads_next = 0x360;
+        off_task_task_exc_guard = 0x5d4;
+    }
+    if (isA10) {
+        off_thread_machine_upcb = 0xf8;
+        off_thread_machine_contextdata = 0xf0;
+        off_thread_t_tro = 0x388;
+        off_thread_ctid = 0x438;
+        off_thread_options = 0xb8;
+        off_thread_mutex_lck_mtx_data = 0x3b8;
+        off_thread_machine_kstackptr = 0x130;
+        off_thread_machine_jop_pid = 0xdeaddead;
+        off_thread_machine_rop_pid = 0xdeaddead;
+        off_thread_guard_exc_info_code = 0x338;
+        off_thread_ast = 0x3ac;
+        off_thread_task_threads_next = 0x378;
+        off_task_task_exc_guard = 0x59c;
+    }
+
+    smr_base = 2;
+    t1sz_boot = 0x19;
+    VM_MIN_KERNEL_ADDRESS = 0xFFFFFFDC00000000;
+    VM_MAX_KERNEL_ADDRESS = 0xFFFFFFFBFFFFFFFF;
+}
+
 void lara_offsets_init(void) {
     off_proc_p_list_le_next = koffsetof(proc, list_next);
     off_proc_p_pid = koffsetof(proc, pid);
@@ -37,6 +135,22 @@ void lara_offsets_init(void) {
     off_inpcb_inp_depend6_inp6_icmp6filt = 0;
     off_inpcb_inp_depend6_inp6_chksum = 0;
     sizeof_ipc_entry = 0x10;
+    // xnu-8796 (iOS 16.6) vm structures; the upstream lara offsets.m carries
+    // the same values and the in-app vm_map walk already uses them.
+    off_vm_map_hdr = 0x10;
+    off_vm_map_header_nentries = 0x20;
+    off_vm_map_entry_links_next = 0x8;
+    off_vm_map_entry_vme_object_or_delta = 0x3c;
+    off_vm_map_entry_vme_alias = 0x40;
+    off_vm_map_header_links_next = 0x8;
+    off_vm_object_vo_un1_vou_size = 0x18;
+    off_vm_object_ref_count = 0x28;
+    off_vm_named_entry_backing_copy = 0x10;
+    off_vm_named_entry_size = 0x20;
+
+    if (NSProcessInfo.processInfo.operatingSystemVersion.majorVersion == 16) {
+        lara_offsets_init_ios16();
+    }
 }
 
 #pragma mark - offset storage

@@ -181,7 +181,7 @@
         [headerSpecifier setProperty:[NSString stringWithFormat:@"Settings"] forKey:@"title"];
         [specifiers addObject:headerSpecifier];
         
-        if (envManager.isSupported) {
+        if (envManager.isSupported && NO) {
             if (!envManager.isJailbroken) {
                 PSSpecifier *exploitGroupSpecifier = [PSSpecifier emptyGroupSpecifier];
                 exploitGroupSpecifier.name = DOLocalizedString(@"Section_Exploits");
@@ -239,6 +239,11 @@
         PSSpecifier *themingGroupSpecifier = [PSSpecifier emptyGroupSpecifier];
         themingGroupSpecifier.name = DOLocalizedString(@"Section_Customization");
         [specifiers addObject:themingGroupSpecifier];
+
+        PSSpecifier *diagnosticsGroupSpecifier = [PSSpecifier emptyGroupSpecifier];
+        diagnosticsGroupSpecifier.name = DOLocalizedString(@"Diagnostics");
+        [specifiers addObject:diagnosticsGroupSpecifier];
+
         
         PSSpecifier *themeSpecifier = [PSSpecifier preferenceSpecifierNamed:DOLocalizedString(@"Theme") target:self set:defSetter get:defGetter detail:nil cell:PSLinkListCell edit:nil];
         themeSpecifier.detailControllerClass = [DOPSListItemsController class];

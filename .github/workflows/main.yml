@@ -1,25 +1,23 @@
 name: "*** build ipa/tipa file ***"
 
 on:
-  push:
-    branches:
-      - '*'
-    paths-ignore:
-      - ".gitignore"
-  pull_request:
-    branches:
-      - '*'
-    paths-ignore:
-      - ".gitignore"
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner label (macos-15, macos-latest, macos-13, macos-14)"
+        required: false
+        default: "macos-15"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a build that is already running: a push used to kill the
+  # previous 14-minute job and leave no IPA. Runs now wait instead.
+  cancel-in-progress: false
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 60
     steps:
       - name: Xcode Setup
         uses: maxim-lobanov/setup-xcode@v1

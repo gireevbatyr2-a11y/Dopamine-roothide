@@ -15,6 +15,11 @@
 #import "DOUpdateViewController.h"
 #import "DOLogCrashViewController.h"
 #import "DOKRWTestReport.h"
+#import "DOFreeFireBridge.h"
+#import "DOFreeFireViewController.h"
+#import "DOFFGameEngine.h"
+#import "DOESPOverlayView.h"
+#import "../HUD/HUDHelper.h"
 #import <pthread.h>
 #import <sys/sysctl.h>
 #import <stdio.h>
@@ -29,9 +34,6 @@ extern int proc_name(int pid, void *buffer, uint32_t buffersize);
 #define PROC_ALL_PIDS 1
 #endif
 
-@interface DOProcessListViewController : UITableViewController
-@end
-
 @interface DOMainViewController ()
 
 @property DOJailbreakButton *jailbreakBtn;
@@ -39,6 +41,7 @@ extern int proc_name(int pid, void *buffer, uint32_t buffersize);
 @property DOActionMenuButton *updateButton;
 @property DOActionMenuView *actionView;
 @property DOHeaderView *headerView;
+@property UIStackView *stackView;
 @property(nonatomic) BOOL hideStatusBar;
 @property(nonatomic) BOOL hideHomeIndicator;
 
@@ -56,6 +59,7 @@ extern int proc_name(int pid, void *buffer, uint32_t buffersize);
 -(void)setupStack
 {
     UIStackView *stackView = [[UIStackView alloc] init];
+    self.stackView = stackView;
     [stackView setAxis:UILayoutConstraintAxisVertical];
     [stackView setAlignment:UIStackViewAlignmentTrailing];
     [stackView setDistribution:UIStackViewDistributionEqualSpacing];
@@ -111,8 +115,39 @@ extern int proc_name(int pid, void *buffer, uint32_t buffersize);
         [UIAction actionWithTitle:DOLocalizedString(@"Menu_Settings_Title") image:[UIImage systemImageNamed:@"gearshape" withConfiguration:[DOGlobalAppearance smallIconImageConfiguration]] identifier:@"settings" handler:^(__kindof UIAction * _Nonnull action) {
             [self.navigationController pushViewController:[[DOSettingsController alloc] init] animated:YES];
         }],
-        [UIAction actionWithTitle:@"Processes" image:[UIImage systemImageNamed:@"list.bullet" withConfiguration:[DOGlobalAppearance smallIconImageConfiguration]] identifier:@"processes" handler:^(__kindof UIAction * _Nonnull action) {
-            [self.navigationController pushViewController:[[DOProcessListViewController alloc] init] animated:YES];
+
+        [UIAction actionWithTitle:DOLocalizedString(@"Menu_FreeFire_Title") image:[UIImage systemImageNamed:@"gamecontroller" withConfiguration:[DOGlobalAppearance smallIconImageConfiguration]] identifier:@"freefire" handler:^(__kindof UIAction * _Nonnull action) {
+            DOFreeFireBridge *bridge = [DOFreeFireBridge sharedInstance];
+            if ([bridge isAttached]) {
+                [[DOFFGameEngine sharedInstance] stop];
+                [[DOESPOverlayView sharedOverlay] hide];
+                SetHUDEnabled(NO);
+                [bridge detach];
+                DOKRWLog(@"ff: detached via menu, functions off");
+                return;
+            }
+            if (![bridge isFreeFireRunning]) {
+                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"FreeFire" message:DOLocalizedString(@"FreeFire_Launch_First") preferredStyle:UIAlertControllerStyleAlert];
+                [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+                [self presentViewController:alert animated:YES completion:nil];
+                return;
+            }
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                NSError *attachError = nil;
+                [bridge attachWithError:&attachError];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (attachError) {
+                        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"FreeFire" message:attachError.localizedDescription preferredStyle:UIAlertControllerStyleAlert];
+                        [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+                        [self presentViewController:alert animated:YES completion:nil];
+                        return;
+                    }
+                    [[DOFFGameEngine sharedInstance] start];
+                    [[DOESPOverlayView sharedOverlay] show];
+                    SetHUDEnabled(YES);
+                    [self.navigationController pushViewController:[[DOFreeFireViewController alloc] init] animated:YES];
+                });
+            });
         }],
         [UIAction actionWithTitle:@"Test report" image:[UIImage systemImageNamed:@"doc.on.doc" withConfiguration:[DOGlobalAppearance smallIconImageConfiguration]] identifier:@"testreport" handler:^(__kindof UIAction * _Nonnull action) {
             [UIPasteboard generalPasteboard].string = DOKRWTestReport();
@@ -122,6 +157,7 @@ extern int proc_name(int pid, void *buffer, uint32_t buffersize);
             [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
             [self presentViewController:alert animated:YES completion:nil];
         }],
+
         [UIAction actionWithTitle:DOLocalizedString(@"Menu_Credits_Title") image:[UIImage systemImageNamed:@"info.circle" withConfiguration:[DOGlobalAppearance smallIconImageConfiguration]] identifier:@"credits" handler:^(__kindof UIAction * _Nonnull action) {
             [self.navigationController pushViewController:[[DOCreditsViewController alloc] init] animated:YES];
         }]
@@ -357,7 +393,7 @@ extern int proc_name(int pid, void *buffer, uint32_t buffersize);
 
 - (BOOL)actionMenuShowsChevronForAction:(UIAction *)action
 {
-    if ([action.identifier isEqualToString:@"settings"] || [action.identifier isEqualToString:@"credits"] || [action.identifier isEqualToString:@"processes"]) return YES;
+
     return NO;
 }
 
@@ -397,120 +433,3 @@ extern int proc_name(int pid, void *buffer, uint32_t buffersize);
 
 @end
 
-#pragma mark - Process list
-
-@interface DOProcessListViewController ()
-@property (nonatomic, strong) NSArray<NSDictionary<NSString *, id> *> *processes;
-@property (nonatomic, assign) pid_t connectedPid;
-- (void)reloadProcesses;
-- (void)connectToPid:(pid_t)pid name:(NSString *)name;
-@end
-
-@implementation DOProcessListViewController
-
-- (void)viewDidLoad
-{
-    [super viewDidLoad];
-    self.title = @"Processes";
-    self.tableView.rowHeight = 44.0;
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemRefresh target:self action:@selector(reloadProcesses)];
-
-    UIRefreshControl *refresh = [[UIRefreshControl alloc] init];
-    [refresh addTarget:self action:@selector(reloadProcesses) forControlEvents:UIControlEventValueChanged];
-    self.refreshControl = refresh;
-
-    [self reloadProcesses];
-}
-
-- (void)reloadProcesses
-{
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        int size = proc_listpids(PROC_ALL_PIDS, 0, NULL, 0);
-        NSMutableArray<NSDictionary<NSString *, id> *> *list = [NSMutableArray array];
-        if (size > 0) {
-            NSMutableData *data = [NSMutableData dataWithLength:(NSUInteger)size];
-            int used = proc_listpids(PROC_ALL_PIDS, 0, data.mutableBytes, size);
-            int count = used / (int)sizeof(pid_t);
-            pid_t *pids = (pid_t *)data.mutableBytes;
-            for (int i = 0; i < count; i++) {
-                pid_t pid = pids[i];
-                if (pid <= 0) continue;
-                char name[256] = {0};
-                if (proc_name(pid, name, sizeof(name)) <= 0) {
-                    snprintf(name, sizeof(name), "pid %d", pid);
-                }
-                [list addObject:@{@"pid": @(pid), @"name": [NSString stringWithUTF8String:name] ?: @"?"}];
-            }
-        }
-        [list sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
-            return [a[@"pid"] compare:b[@"pid"]];
-        }];
-        dispatch_async(dispatch_get_main_queue(), ^{
-            self.processes = list;
-            [self.tableView reloadData];
-            [self.refreshControl endRefreshing];
-        });
-    });
-}
-
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
-{
-    return (NSInteger)self.processes.count;
-}
-
-- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
-{
-    static NSString *cellID = @"DOProcessCell";
-    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:cellID];
-    if (!cell) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:cellID];
-    }
-    NSDictionary *proc = self.processes[(NSUInteger)indexPath.row];
-    cell.textLabel.text = proc[@"name"];
-    cell.detailTextLabel.text = [NSString stringWithFormat:@"pid %@", proc[@"pid"]];
-    cell.accessoryType = ([proc[@"pid"] intValue] == self.connectedPid) ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
-    return cell;
-}
-
-- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath
-{
-    [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    NSDictionary *proc = self.processes[(NSUInteger)indexPath.row];
-    [self connectToPid:[proc[@"pid"] intValue] name:proc[@"name"]];
-}
-
-- (void)connectToPid:(pid_t)pid name:(NSString *)name
-{
-    DOJailbreaker *krw = [DOJailbreaker sharedInstance];
-    if (!krw.kernelRWReady) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Kernel R/W required" message:@"Get kernel R/W first, then connect to a process." preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-        [self presentViewController:alert animated:YES completion:nil];
-        return;
-    }
-
-    DOKRWLog(@"process: connecting to %d (%@) via kernel task", pid, name);
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        BOOL zeroed = [krw zeroExtmodStatisticsForPid:pid];
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (!zeroed) {
-                DOKRWLog(@"process: extmod zero failed for %d (%@)", pid, name);
-                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Connection failed" message:[NSString stringWithFormat:@"Could not zero extmod for pid %d (%@).", pid, name] preferredStyle:UIAlertControllerStyleAlert];
-                [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-                [self presentViewController:alert animated:YES completion:nil];
-                return;
-            }
-
-            self.connectedPid = pid;
-            [self.tableView reloadData];
-
-            DOKRWLog(@"process: connected to %d (%@), extmod zeroed=yes (kernel task)", pid, name);
-            NSString *message = [NSString stringWithFormat:@"Connected to %@ (pid %d).\nextmod counters zeroed: yes", name, pid];
-            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Connected" message:message preferredStyle:UIAlertControllerStyleAlert];
-            [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-            [self presentViewController:alert animated:YES completion:nil];
-        });
-    });
-}
-
-@end

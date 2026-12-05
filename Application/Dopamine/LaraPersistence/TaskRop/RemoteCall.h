@@ -77,6 +77,7 @@ int disable_excguard_kill(uint64_t task);
     uint64_t _secondThreadReturnTrap;
     bool _liveContainerRuntime;
     uint64_t _vmMap;
+    uint64_t _procAddr;
     bool _trojanMemIsStackFallback;
     uint64_t _trojanMemScratchOffset;
     bool _success; // = true;
@@ -107,6 +108,7 @@ int disable_excguard_kill(uint64_t task);
 - (BOOL)remote_write:(uint64_t)dst from:(const void *)src size:(uint64_t)size;
 - (BOOL)remote_write64:(uint64_t)dst value:(uint64_t)val;
 - (BOOL)remote_write:(uint64_t)dst string:(const char *)str;
+- (void)setPageMirrorVmMap:(uint64_t)vmMap;
 - (instancetype)initWithProcess:(NSString *)process useMigFilterBypass:(BOOL)useMigFilterBypass;
 - (RemotePointer *)objectAtIndexedSubscript:(uint64_t)address;
 

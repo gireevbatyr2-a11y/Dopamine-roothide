@@ -251,17 +251,17 @@ extern char **environ;
     
     if ([self isArm64e]) {
         if (cpuFamily == CPUFAMILY_ARM_VORTEX_TEMPEST || cpuFamily == CPUFAMILY_ARM_LIGHTNING_THUNDER) {
-            return @"iOS 15.0 - 18.7.1, 26.0 - 26.0.1 (A12/A13, PPL)";
+            return @"iOS 15.0 - 26.0.1 (A12/A13, PPL/KRW-only)";
         }
         else if (![self isSPTM]) {
-            return @"iOS 15.0 - 17.3.1 (PPL)";
+            return @"iOS 15.0 - 26.0.1 (PPL/KRW-only)";
         }
         else {
-            return @"iOS 17.0 - 17.3.1 (SPTM)";
+            return @"iOS 17.0 - 26.0.1 (SPTM/KRW-only)";
         }
     }
     else {
-        return @"iOS 15.0 - 18.7.1 (arm64)";
+        return @"iOS 15.0 - 26.0.1 (arm64)";
     }
 }
 
@@ -799,12 +799,11 @@ extern char **environ;
     //if (cpuFamily == CPUFAMILY_ARM_TYPHOON) return false; // A8X is unsupported for now (due to 4k page size)
     
     DOExploitManager *exploitManager = [DOExploitManager sharedManager];
+    // A kernel exploit alone is enough: when no PAC/PPL bypass exists for this
+    // OS the jailbreaker degrades to KRW-only mode (data r/w + extmod attach,
+    // no code patches), so bypass availability must not gate the button.
     if ([exploitManager availableExploitsForType:EXPLOIT_TYPE_KERNEL].count) {
-        if (![self isPACBypassRequired] || [exploitManager availableExploitsForType:EXPLOIT_TYPE_PAC].count) {
-            if (![self isPPLBypassRequired] || [exploitManager availableExploitsForType:EXPLOIT_TYPE_PPL].count) {
-                return true;
-            }
-        }
+        return true;
     }
     
     return false;

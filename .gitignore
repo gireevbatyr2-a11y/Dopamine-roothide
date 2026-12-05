@@ -22,3 +22,5 @@ Exploits/kfd/kfd.framework/kfd
 # Device evidence captured during FFKRW testing
 FFKRW.log
 *.ips
+.linux-build/
+Application/.theos/

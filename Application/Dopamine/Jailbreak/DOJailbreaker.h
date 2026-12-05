@@ -19,7 +19,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 // Appends a timestamped line to /var/mobile/Documents/DopamineKernelRW.log.
 // Falls back to the app container if that path is not writable.
+#ifdef __cplusplus
+extern "C" {
+#endif
 void DOKRWLog(NSString *format, ...) NS_FORMAT_FUNCTION(1,2);
+#ifdef __cplusplus
+}
+#endif
 NSString *DOKRWLogPath(void);
 int DOKRWHelperMain(const char *socketPath);
 
@@ -28,6 +34,7 @@ int DOKRWHelperMain(const char *socketPath);
     xpc_object_t _systemInfoXdict;
     BOOL _kernelRWReady;
     uint32_t _extmodOffset;
+    uint32_t _extmodTaskLimit;
 }
 
 + (instancetype)sharedInstance;
@@ -43,11 +50,20 @@ int DOKRWHelperMain(const char *socketPath);
 - (BOOL)restoreKernelRWFromHelper;
 // Resolved offset of task->extmod_statistics (0 if not resolved).
 @property (nonatomic, readonly) uint32_t extmodOffset;
+@property (nonatomic, readonly) uint32_t extmodTaskLimit;
+// YES when this boot runs without PAC/PPL bypass (external KRW-only mode:
+// data r/w + extmod attach, no code patches). NO on the full jailbreak path.
+- (BOOL)isKRWOnlyMode;
 
 // Runs patchfinding, the kernel exploit (plus PAC/PPL bypass when required) and
 // builds the physrw primitive. Returns nil on success. On success this process
 // holds kernel R/W for the remainder of the current boot.
 - (nullable NSError *)obtainKernelRW;
+
+// Recovery only: reconnect to the launchd-stashed sockets and rebuild the
+// translation primitives. Never runs the kernel/PPL exploit. This is the only
+// safe path for a second process in the same boot (the HUD overlay).
+- (nullable NSError *)recoverKernelRW;
 
 #pragma mark - Kernel primitives
 
