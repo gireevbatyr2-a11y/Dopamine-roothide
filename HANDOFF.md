@@ -14,9 +14,43 @@
 
 # Kernel R/W handoff
 
-Last updated: 2026-11-27 (after tester build `46026065852`).
+Last updated: 2026-12-04 (DarkSword-only unified selection, 15.0-26.0.1).
 Read this before touching the branch. It is intentionally short; deep history is in
 `docs/kernel-rw/AGENT_JOURNAL.md`.
+
+## 0. 2026-12-04: DarkSword-only, one exploit for 15.0-26.0.1
+
+Owner decision (user): keep DarkSword as the ONLY kernel exploit for the external
+KRW path, drop everything the exploit does not need.
+
+- Selection is now DarkSword on every version (`DOExploitManager`
+  `_findPreferredExploitForType` / `selectedKernelExploit`) and DarkSword has
+  priority 900 in its Info.plist, so the generic `orderedKernelExploits` loop also
+  tries it before ClearSword (895).
+- Why this is enough: the in-tree DarkSword port (`Exploits/DarkSword/DarkSword.m`,
+  opa334) resolves ALL offsets at runtime through libxpf (`koffsetof`), it needs no
+  per-build hardcoded tables, and its Info.plist already declares
+  15.0-18.7.1 + 19.0-26.0.1. The DSWUnity fork (`kexploit_opa334.m`, the Free Fire
+  "Z" project) is the SAME ICMPv6-filter bug with hardcoded offsets for
+  17.0/17.2.1/17.6.1/18.0/18.6.2/26.0 — device proof that the bug works there, not
+  a different engine. Nothing needs to be ported from it for the exploit itself.
+- PAC/PPL: DarkSword gives kernel data r/w directly; `_krwOnlyMode = YES` in
+  `doExploitation` skips the PAC/PPL stage entirely. No Titan/momentarius runs.
+- ClearSword is NOT removed from the IPA: its `exploit/krw.c` is the socket
+  transport (`clearsword_kreadbuf/kwritebuf`) that fileport recovery wires into
+  `gPrimitives` after `fileport_makefd` (`recoverKernelRW`). It also remains a
+  silent last-resort fallback in `orderedKernelExploits` if DarkSword ever fails.
+  It is never selected while DarkSword is available.
+- Support string now reports "iOS 15.0 - 26.0.1 (arm64/arm64e, DarkSword
+  KRW-only)".
+- Device evidence so far: DarkSword verified on iPhone13,2/iOS 16.6 (2026-11-27
+  run) and by DSWUnity on 17.0-18.6.2 + 26.0 (A13/A14/A15/A16). 15.x and 26.0.1
+  in this app are still UNVERIFIED on our hardware.
+- Merged into this branch on 2026-12-04: `ffkrw-plan-20261203` (external KRW,
+  FreeFire bridge/ESP engine, HUD, 26.0.1 support surface, framework strip).
+  Conflicts were resolved in `persistence.m` (file stash + boot UUID + probe
+  before SET + kwrite verify) and `DOJailbreaker.m` (recoverKernelRW + krwOnly
+  mode + opt-in same-boot re-run + task refcount pin).
 
 ## 1. Goal and hard constraints
 

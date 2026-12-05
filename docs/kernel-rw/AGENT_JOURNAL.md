@@ -968,3 +968,16 @@ path. If a future change needs them, it belongs in a separate opt-in tool, not
 in `obtainKernelRW`.
 
 - 2026-11-26: cleanup button removed; next is lara launchd stash.
+
+## 2026-12-04 — DarkSword-only unified selection (15.0-26.0.1)
+
+- Merged `ffkrw-plan-20261203` into `kernel-rw-only` (both forked from bc903603).
+  Kept: file stash + boot UUID + getsockopt probe before SET + kwrite verify in
+  `persistence.m`; `recoverKernelRW` + `_krwOnlyMode` + opt-in same-boot re-run +
+  task refcount pin in `DOJailbreaker.m`; FreeFire bridge/engine/ESP + HUD.
+- Exploit policy changed to DarkSword-only per owner decision. See HANDOFF §0.
+  ClearSword stays embedded as the recovery socket transport, never selected.
+- DarkSword priority bumped to 900; support string updated.
+- Still open: device verification on 15.x and 26.0.1; matrix tooling
+  (`tools/exploit-matrix/`, EXPLOIT_MATRIX.md) exists only on the pre-merge
+  kernel-rw-only history and needs re-generating against the new selection.
