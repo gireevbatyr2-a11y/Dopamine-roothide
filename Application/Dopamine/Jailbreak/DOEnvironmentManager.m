@@ -249,19 +249,12 @@ extern char **environ;
     size_t cpuFamilySize = sizeof(cpuFamily);
     sysctlbyname("hw.cpufamily", &cpuFamily, &cpuFamilySize, NULL, 0);
     
+    // DarkSword-only external KRW: one exploit, every device, no PAC/PPL.
     if ([self isArm64e]) {
-        if (cpuFamily == CPUFAMILY_ARM_VORTEX_TEMPEST || cpuFamily == CPUFAMILY_ARM_LIGHTNING_THUNDER) {
-            return @"iOS 15.0 - 26.0.1 (A12/A13, PPL/KRW-only)";
-        }
-        else if (![self isSPTM]) {
-            return @"iOS 15.0 - 26.0.1 (PPL/KRW-only)";
-        }
-        else {
-            return @"iOS 17.0 - 26.0.1 (SPTM/KRW-only)";
-        }
+        return @"iOS 15.0 - 26.0.1 (arm64e, DarkSword KRW-only)";
     }
     else {
-        return @"iOS 15.0 - 26.0.1 (arm64)";
+        return @"iOS 15.0 - 26.0.1 (arm64, DarkSword KRW-only)";
     }
 }
 
